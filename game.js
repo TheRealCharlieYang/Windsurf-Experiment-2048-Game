@@ -7,6 +7,73 @@ document.addEventListener('DOMContentLoaded', () => {
     let gameOver = false;
     let gameWon = false;
     let canMove = true;
+    let achievedMilestones = new Set(JSON.parse(localStorage.getItem('achievedMilestones') || '[]'));
+    
+    // Sound system
+    let audioContext = null;
+    let audioEnabled = false;
+    
+    // Initialize audio context on first user interaction
+    function initAudio() {
+        if (!audioContext) {
+            audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            audioEnabled = true;
+        }
+        if (audioContext.state === 'suspended') {
+            audioContext.resume();
+        }
+    }
+    
+    // Create sound effects
+    function playSound(frequency, duration = 0.1, type = 'sine', volume = 0.3) {
+        if (!audioEnabled || !audioContext) return;
+        
+        try {
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            oscillator.frequency.setValueAtTime(frequency, audioContext.currentTime);
+            oscillator.type = type;
+            
+            gainNode.gain.setValueAtTime(0, audioContext.currentTime);
+            gainNode.gain.linearRampToValueAtTime(volume, audioContext.currentTime + 0.01);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + duration);
+            
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + duration);
+        } catch (e) {
+            // Silently fail if audio doesn't work
+        }
+    }
+    
+    function playMergeSound(value) {
+        // Higher pitch for smaller numbers, lower pitch for bigger numbers
+        const baseFreq = 800;
+        const frequency = Math.max(200, baseFreq - Math.log2(value) * 50);
+        playSound(frequency, 0.15, 'triangle', 0.4);
+    }
+    
+    function playMoveSound() {
+        playSound(300, 0.05, 'square', 0.2);
+    }
+    
+    function playBlockedSound() {
+        // 咔咔声 - two quick clicks
+        playSound(150, 0.05, 'square', 0.3);
+        setTimeout(() => playSound(150, 0.05, 'square', 0.3), 50);
+    }
+    
+    function playCelebrationSound(value) {
+        // Play a celebratory chord
+        const baseFreq = 440;
+        playSound(baseFreq, 0.3, 'sine', 0.3);
+        playSound(baseFreq * 1.25, 0.3, 'sine', 0.2);
+        playSound(baseFreq * 1.5, 0.3, 'sine', 0.2);
+        playSound(baseFreq * 2, 0.3, 'sine', 0.1);
+    }
     
     // DOM elements
     const gridContainer = document.querySelector('.grid-container');
@@ -73,10 +140,124 @@ document.addEventListener('DOMContentLoaded', () => {
             tile.classList.add('tile-new');
             gridContainer.appendChild(tile);
             
+            // Add fireworks for every new tile
+            setTimeout(() => {
+                const rect = tile.getBoundingClientRect();
+                const containerRect = document.querySelector('.game-container').getBoundingClientRect();
+                const centerX = rect.left - containerRect.left + rect.width / 2;
+                const centerY = rect.top - containerRect.top + rect.height / 2;
+                
+                // Create smaller fireworks for new tiles
+                createNewTileFireworks(centerX, centerY);
+            }, 100); // Small delay to ensure tile is rendered
+            
             return true;
         }
         
         return false;
+    }
+    
+    // Create fireworks animation
+    function createFireworks(centerX, centerY) {
+        const container = document.querySelector('.game-container');
+        const numFireworks = 12;
+        
+        for (let i = 0; i < numFireworks; i++) {
+            const firework = document.createElement('div');
+            firework.className = `firework firework-${(i % 8) + 1}`;
+            
+            // Random position around the center
+            const angle = (i / numFireworks) * 2 * Math.PI;
+            const distance = 30 + Math.random() * 40;
+            const x = centerX + Math.cos(angle) * distance;
+            const y = centerY + Math.sin(angle) * distance;
+            
+            firework.style.left = x + 'px';
+            firework.style.top = y + 'px';
+            
+            container.appendChild(firework);
+            
+            // Remove firework after animation
+            setTimeout(() => {
+                if (firework.parentNode) {
+                    firework.parentNode.removeChild(firework);
+                }
+            }, 1000);
+        }
+    }
+    
+    // Create smaller fireworks for new tiles
+    function createNewTileFireworks(centerX, centerY) {
+        const container = document.querySelector('.game-container');
+        const numFireworks = 6; // Fewer fireworks for new tiles
+        
+        for (let i = 0; i < numFireworks; i++) {
+            const firework = document.createElement('div');
+            firework.className = `firework firework-${(i % 8) + 1}`;
+            
+            // Smaller radius for new tile fireworks
+            const angle = (i / numFireworks) * 2 * Math.PI;
+            const distance = 15 + Math.random() * 20;
+            const x = centerX + Math.cos(angle) * distance;
+            const y = centerY + Math.sin(angle) * distance;
+            
+            firework.style.left = x + 'px';
+            firework.style.top = y + 'px';
+            firework.style.width = '4px';
+            firework.style.height = '4px';
+            
+            container.appendChild(firework);
+            
+            // Remove firework after animation
+            setTimeout(() => {
+                if (firework.parentNode) {
+                    firework.parentNode.removeChild(firework);
+                }
+            }, 1000);
+        }
+    }
+    
+    // Check for milestone achievements
+    function checkMilestone(value) {
+        const milestones = [128, 256, 512, 1024, 2048, 4096, 8192];
+        
+        if (milestones.includes(value) && !achievedMilestones.has(value)) {
+            achievedMilestones.add(value);
+            localStorage.setItem('achievedMilestones', JSON.stringify([...achievedMilestones]));
+            
+            // Find the tile element for this value
+            const tiles = document.querySelectorAll('.tile');
+            let celebrationTile = null;
+            
+            for (let tile of tiles) {
+                if (parseInt(tile.dataset.value) === value) {
+                    celebrationTile = tile;
+                    break;
+                }
+            }
+            
+            if (celebrationTile) {
+                // Add celebration animation to the tile
+                celebrationTile.classList.add('tile-celebration');
+                
+                // Get tile position for fireworks
+                const rect = celebrationTile.getBoundingClientRect();
+                const containerRect = document.querySelector('.game-container').getBoundingClientRect();
+                const centerX = rect.left - containerRect.left + rect.width / 2;
+                const centerY = rect.top - containerRect.top + rect.height / 2;
+                
+                // Create fireworks
+                createFireworks(centerX, centerY);
+                
+                // Play celebration sound
+                playCelebrationSound(value);
+                
+                // Remove celebration class after animation
+                setTimeout(() => {
+                    celebrationTile.classList.remove('tile-celebration');
+                }, 1000);
+            }
+        }
     }
     
     // Create a tile element
@@ -214,12 +395,24 @@ document.addEventListener('DOMContentLoaded', () => {
         if (moved) {
             canMove = false;
             
+            // Play move sound
+            playMoveSound();
+            
             // Animate the movement
             await animateTiles(oldTiles, direction);
             
             addRandomTile();
             updateGrid();
             updateScore();
+            
+            // Check for milestones after grid update
+            for (let row = 0; row < gridSize; row++) {
+                for (let col = 0; col < gridSize; col++) {
+                    if (grid[row][col] >= 128) {
+                        checkMilestone(grid[row][col]);
+                    }
+                }
+            }
             
             // Check for win condition
             if (!gameWon && checkWin()) {
@@ -235,6 +428,9 @@ document.addEventListener('DOMContentLoaded', () => {
             
             canMove = true;
             return true;
+        } else {
+            // Play blocked sound when no move is possible
+            playBlockedSound();
         }
         
         return false;
@@ -339,11 +535,15 @@ document.addEventListener('DOMContentLoaded', () => {
                         grid[currentRow - 1][col] === grid[currentRow][col] && 
                         lastMergedRow !== currentRow - 1) {
                         
-                        grid[currentRow - 1][col] *= 2;
-                        score += grid[currentRow - 1][col];
+                        const mergedValue = grid[currentRow - 1][col] * 2;
+                        grid[currentRow - 1][col] = mergedValue;
+                        score += mergedValue;
                         grid[currentRow][col] = 0;
                         lastMergedRow = currentRow - 1;
                         moved = true;
+                        
+                        // Play merge sound
+                        playMergeSound(mergedValue);
                     }
                 }
             }
@@ -376,11 +576,15 @@ document.addEventListener('DOMContentLoaded', () => {
                         grid[row][currentCol + 1] === grid[row][currentCol] && 
                         lastMergedCol !== currentCol + 1) {
                         
-                        grid[row][currentCol + 1] *= 2;
-                        score += grid[row][currentCol + 1];
+                        const mergedValue = grid[row][currentCol + 1] * 2;
+                        grid[row][currentCol + 1] = mergedValue;
+                        score += mergedValue;
                         grid[row][currentCol] = 0;
                         lastMergedCol = currentCol + 1;
                         moved = true;
+                        
+                        // Play merge sound
+                        playMergeSound(mergedValue);
                     }
                 }
             }
@@ -413,11 +617,15 @@ document.addEventListener('DOMContentLoaded', () => {
                         grid[currentRow + 1][col] === grid[currentRow][col] && 
                         lastMergedRow !== currentRow + 1) {
                         
-                        grid[currentRow + 1][col] *= 2;
-                        score += grid[currentRow + 1][col];
+                        const mergedValue = grid[currentRow + 1][col] * 2;
+                        grid[currentRow + 1][col] = mergedValue;
+                        score += mergedValue;
                         grid[currentRow][col] = 0;
                         lastMergedRow = currentRow + 1;
                         moved = true;
+                        
+                        // Play merge sound
+                        playMergeSound(mergedValue);
                     }
                 }
             }
@@ -450,11 +658,15 @@ document.addEventListener('DOMContentLoaded', () => {
                         grid[row][currentCol - 1] === grid[row][currentCol] && 
                         lastMergedCol !== currentCol - 1) {
                         
-                        grid[row][currentCol - 1] *= 2;
-                        score += grid[row][currentCol - 1];
+                        const mergedValue = grid[row][currentCol - 1] * 2;
+                        grid[row][currentCol - 1] = mergedValue;
+                        score += mergedValue;
                         grid[row][currentCol] = 0;
                         lastMergedCol = currentCol - 1;
                         moved = true;
+                        
+                        // Play merge sound
+                        playMergeSound(mergedValue);
                     }
                 }
             }
@@ -466,6 +678,9 @@ document.addEventListener('DOMContentLoaded', () => {
     // Event listeners
     document.addEventListener('keydown', async (e) => {
         if (gameOver) return;
+        
+        // Initialize audio on first interaction
+        initAudio();
         
         switch (e.key) {
             case 'ArrowUp':
@@ -499,6 +714,9 @@ document.addEventListener('DOMContentLoaded', () => {
     document.addEventListener('touchend', async (e) => {
         if (gameOver || !touchStartX || !touchStartY) return;
         
+        // Initialize audio on first interaction
+        initAudio();
+        
         const touchEndX = e.changedTouches[0].clientX;
         const touchEndY = e.changedTouches[0].clientY;
         
@@ -528,15 +746,20 @@ document.addEventListener('DOMContentLoaded', () => {
     
     // Button event listeners
     newGameButtons.forEach(button => {
-        button.addEventListener('click', initGame);
+        button.addEventListener('click', () => {
+            initAudio();
+            initGame();
+        });
     });
     
     tryAgainButton.addEventListener('click', () => {
+        initAudio();
         gameOver = false;
         initGame();
     });
     
     keepGoingButton.addEventListener('click', () => {
+        initAudio();
         gameWon = false;
         gameWonElement.classList.remove('show');
     });

@@ -191,6 +191,68 @@ button:hover {
     100% { transform: scale(1); }
 }
 
+@keyframes celebration {
+    0% { 
+        transform: scale(1) rotate(0deg);
+        box-shadow: 0 0 0 0 rgba(237, 194, 46, 0.7);
+    }
+    25% { 
+        transform: scale(1.2) rotate(5deg);
+        box-shadow: 0 0 20px 10px rgba(237, 194, 46, 0.4);
+    }
+    50% { 
+        transform: scale(1.1) rotate(-5deg);
+        box-shadow: 0 0 30px 15px rgba(237, 194, 46, 0.2);
+    }
+    75% { 
+        transform: scale(1.15) rotate(3deg);
+        box-shadow: 0 0 25px 12px rgba(237, 194, 46, 0.3);
+    }
+    100% { 
+        transform: scale(1) rotate(0deg);
+        box-shadow: 0 0 0 0 rgba(237, 194, 46, 0);
+    }
+}
+
+@keyframes firework {
+    0% {
+        transform: scale(0) rotate(0deg);
+        opacity: 1;
+    }
+    50% {
+        transform: scale(1.5) rotate(180deg);
+        opacity: 0.8;
+    }
+    100% {
+        transform: scale(2) rotate(360deg);
+        opacity: 0;
+    }
+}
+
+.tile-celebration {
+    animation: celebration 1s ease-in-out;
+    z-index: 50;
+}
+
+.firework {
+    position: absolute;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 100;
+    animation: firework 1s ease-out forwards;
+}
+
+.firework-1 { background: #ff6b6b; }
+.firework-2 { background: #4ecdc4; }
+.firework-3 { background: #45b7d1; }
+.firework-4 { background: #f9ca24; }
+.firework-5 { background: #f0932b; }
+.firework-6 { background: #eb4d4b; }
+.firework-7 { background: #6c5ce7; }
+.firework-8 { background: #a29bfe; }
+
 .game-over, .game-won {
     position: absolute;
     top: 0;
